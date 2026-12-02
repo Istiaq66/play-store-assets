@@ -16,6 +16,13 @@ Everything runs in the browser with the Canvas API. Images are never uploaded an
 4. Add portrait screenshots, ideally 1080px wide, and write a caption for each. Pick which one appears on the feature graphic.
 5. Download each asset, or everything as a ZIP.
 
+### Designs
+
+- **Presets**: Forest sunrise, Midnight, Sunset glow, Ocean, Paper (light), Candy, Violet rings and Monochrome. Each sets colors, decoration and layouts at once; your name, logo and icon colors stay.
+- **Screenshot layouts**: caption above with the screen running off the bottom; caption below with the screen running off the top; a phone frame running off the bottom; a whole phone; a tilted phone. Captions can be left-aligned or centered.
+- **Feature graphic layouts**: copy left and phone right; phone left and copy right; copy left with two overlapping phones (uses the next screenshot).
+- **Decorations**: sun and hills, circle, rings, waves, halftone dots, glow, stripes, confetti, moon and stars.
+
 **Load example** fills everything in with the Subh Warrior app, so you can see what it produces.
 
 Your text and color choices are remembered in this browser. Images are not stored.
@@ -49,6 +56,11 @@ It's a static site: `index.html` plus the `css/`, `js/`, `fonts/` and `examples/
 
 The `.nojekyll` file stops GitHub from running Jekyll over the files.
 
+### SEO and security
+
+- `index.html` carries the title, description, canonical URL, Open Graph/Twitter cards (`og-image.png`) and `WebApplication` JSON-LD; `robots.txt` and `sitemap.xml` point crawlers at the page. They assume `https://istiaq66.github.io/play-store-assets/`: if you host elsewhere, replace that URL in `index.html`, `robots.txt` and `sitemap.xml`.
+- A strict Content-Security-Policy is set in a `<meta>` tag (scripts, styles and fonts from the site only; no inline script; no outside requests). GitHub Pages cannot send custom headers, so `frame-ancestors`, HSTS and the other headers apply only on Firebase (`firebase.json`) and the local server (`serve.mjs`). Keep the three policies in step.
+
 ### Firebase Hosting
 
 ```sh
@@ -56,7 +68,7 @@ firebase init hosting     # public directory: .   single-page app: No
 firebase deploy --only hosting
 ```
 
-When `firebase init` asks for the public directory, enter `.`, and add `"ignore": ["firebase.json", "**/.*", "test/**", "serve.mjs", "package.json"]` to the hosting config so only the site files are published.
+`firebase.json` is included: it publishes only the site files and adds the security headers. If `firebase init` asks to overwrite it, say no.
 
 ## Develop
 
@@ -70,6 +82,7 @@ npm test    # node --test: PNG encoder, ZIP writer, Play rules, text fitting
 | `js/text.js` | Balanced line breaking and fit-to-size for captions |
 | `js/png.js` | Writes 24-bit RGB PNGs (canvas only produces RGBA) |
 | `js/zip.js` | Writes the "Download all" ZIP |
+| `js/presets.js` | Ready-made designs (colors, decoration, layouts) |
 | `js/rules.js` | Google Play's asset requirements |
 | `js/app.js` | The form, previews and downloads |
 

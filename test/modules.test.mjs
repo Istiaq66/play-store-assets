@@ -111,3 +111,25 @@ test('every decoration in the form has a renderer, and vice versa', async () => 
   const options = [...select.matchAll(/value="([^"]+)"/g)].map((m) => m[1]);
   assert.deepEqual(options.sort(), Object.keys(DECORATIONS).sort());
 });
+
+test('every layout in the form has a renderer', async () => {
+  const { SCREEN_LAYOUTS, FEATURE_LAYOUTS, BACKGROUNDS, DECORATIONS } = await import('../js/render.js');
+  const { PRESETS } = await import('../js/presets.js');
+  for (const [key, p] of Object.entries(PRESETS)) {
+    assert.ok(p.layout in SCREEN_LAYOUTS, `${key}: unknown screenshot layout ${p.layout}`);
+    assert.ok(p.featureLayout in FEATURE_LAYOUTS, `${key}: unknown feature layout ${p.featureLayout}`);
+    assert.ok(['left', 'center'].includes(p.captionAlign), `${key}: bad caption alignment`);
+    assert.ok(p.decor in DECORATIONS, `${key}: unknown decoration ${p.decor}`);
+    if (p.bgStyle) assert.ok(p.bgStyle in BACKGROUNDS, `${key}: unknown background ${p.bgStyle}`);
+    for (const c of ['background', 'text', 'muted', 'accent', 'frame']) assert.match(p[c], /^#[0-9a-f]{6}$/, `${key}.${c}`);
+  }
+});
+
+test('the page declares a Content-Security-Policy and SEO basics', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(html, /http-equiv="Content-Security-Policy"[^>]*script-src 'self'/);
+  assert.doesNotMatch(html, /<script(?![^>]*(src=|application\/ld\+json))[^>]*>/, 'no inline executable scripts');
+  assert.doesNotMatch(html, /\sstyle="/, 'no inline styles under style-src self');
+  for (const re of [/rel="canonical"/, /property="og:image"/, /name="description"/, /application\/ld\+json/]) assert.match(html, re);
+});

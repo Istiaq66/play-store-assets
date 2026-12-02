@@ -1,4 +1,5 @@
-import { drawFeature, drawIcon, drawScreenshot, SIZES } from './render.js';
+import { BACKGROUNDS, drawFeature, drawIcon, drawScreenshot, FEATURE_LAYOUTS, mix, SCREEN_LAYOUTS, SIZES } from './render.js';
+import { PRESETS } from './presets.js';
 import { encodeRgbPng, pngInfo } from './png.js';
 import { checkAsset } from './rules.js';
 import { zip } from './zip.js';
@@ -9,6 +10,8 @@ const DEFAULTS = {
   name: 'Your App',
   tagline: 'Say what it does.\nThen why it matters.',
   background: '#0f5233',
+  background2: '#0a3622',
+  bgStyle: 'solid',
   text: '#f4f5eb',
   muted: '#d7e8dc',
   accent: '#e0ac4a',
@@ -20,6 +23,9 @@ const DEFAULTS = {
   decorColor: '#e0ac4a',
   decorOpacity: 1,
   iconPadding: 0.12,
+  layout: 'bleed',
+  captionAlign: 'left',
+  featureLayout: 'phoneRight',
 };
 
 /** Settings are plain, persisted values; assets are loaded images. */
@@ -106,6 +112,29 @@ async function addScreens(files) {
 }
 
 // --------------------------------------------------------------- the form
+
+/** Fills a <select> from a { value: label } map, keeping any static options. */
+function fillSelect(select, options) {
+  for (const [value, label] of Object.entries(options)) select.add(new Option(label, value));
+}
+
+fillSelect(form.elements.layout, SCREEN_LAYOUTS);
+fillSelect(form.elements.featureLayout, FEATURE_LAYOUTS);
+fillSelect(form.elements.bgStyle, BACKGROUNDS);
+fillSelect($('#preset'), Object.fromEntries(Object.entries(PRESETS).map(([k, p]) => [k, p.label])));
+
+$('#preset').addEventListener('change', (e) => {
+  const preset = PRESETS[e.target.value];
+  e.target.value = '';
+  if (!preset) return;
+  const { label, ...values } = preset;
+  // Presets without a background style are flat; the second color still
+  // gets a sensible default for when the style is changed later.
+  Object.assign(settings, { bgStyle: 'solid', background2: mix(values.background, '#000000', 0.35) }, values);
+  save();
+  syncForm();
+  schedule();
+});
 
 /** Updates the readouts and the inputs that depend on other settings. */
 function syncDependents() {
@@ -356,6 +385,8 @@ $('#load-example').addEventListener('click', async () => {
     name: 'Subh Warrior',
     tagline: 'Wake for Fajr.\nMake the morning count.',
     background: '#0f5233',
+    background2: '#0a3622',
+    bgStyle: 'solid',
     text: '#f4f5eb',
     muted: '#d7e8dc',
     accent: '#e0ac4a',
@@ -366,6 +397,9 @@ $('#load-example').addEventListener('click', async () => {
     decorMatchAccent: true,
     decorOpacity: 1,
     iconPadding: 0,
+    layout: 'bleed',
+    captionAlign: 'left',
+    featureLayout: 'phoneRight',
     featureScreen: 0,
   });
   assets.logo = await loadImage(await fetchBlob(`${dir}logo.svg`), 'logo.svg');

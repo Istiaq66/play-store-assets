@@ -173,6 +173,30 @@ function slant(ctx, x, width, bottom, run, color) {
   ctx.fill();
 }
 
+/** Square grid lines; `fade(x)` (0..1, clamped) scales each column's opacity. */
+function gridLines(ctx, W, H, step, color, fade) {
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.5;
+  const base = ctx.globalAlpha;
+  for (let x = step / 2; x < W; x += step) {
+    const f = Math.min(1, Math.max(0, fade(x)));
+    if (!f) continue;
+    ctx.globalAlpha = base * f;
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, H);
+    ctx.stroke();
+    for (let y = step / 2; y < H; y += step) {
+      ctx.beginPath();
+      ctx.moveTo(x - step / 2, y);
+      ctx.lineTo(x + step / 2, y);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
 function confettiPiece(ctx, p, size, colors) {
   ctx.save();
   ctx.translate(p.x, p.y);
@@ -191,6 +215,55 @@ function confettiPiece(ctx, p, size, colors) {
   ctx.restore();
 }
 
+// ------------------------------------------------------------- background
+// Keys match the <option> values of `bgStyle` in index.html. The second
+// color is `s.background2`.
+
+export const BACKGROUNDS = {
+  solid: 'Solid color',
+  linear: 'Top-to-bottom gradient',
+  diagonal: 'Diagonal gradient',
+  radial: 'Spotlight',
+  split: 'Two-tone split',
+};
+
+/** Fills the canvas. On wide canvases the split runs down the phone side (`phoneLeft` mirrors it). */
+function paintBackground(ctx, s, W, H, phoneLeft = false) {
+  const a = s.background;
+  const b = s.background2 || mix(a, '#000000', 0.35);
+  let fill = a;
+  if (s.bgStyle === 'linear' || s.bgStyle === 'diagonal') {
+    fill = ctx.createLinearGradient(0, 0, s.bgStyle === 'diagonal' ? W : 0, H);
+  } else if (s.bgStyle === 'radial') {
+    const r = Math.hypot(W, H) * 0.65;
+    fill = ctx.createRadialGradient(W * 0.5, H * 0.3, 0, W * 0.5, H * 0.3, r);
+  }
+  if (typeof fill !== 'string') {
+    fill.addColorStop(0, a);
+    fill.addColorStop(1, b);
+  }
+  ctx.fillStyle = fill;
+  ctx.fillRect(0, 0, W, H);
+  if (s.bgStyle === 'split') {
+    ctx.beginPath();
+    if (W > H) {
+      const at = (x) => (phoneLeft ? W - x : x);
+      ctx.moveTo(at(W * 0.7), 0);
+      ctx.lineTo(at(W), 0);
+      ctx.lineTo(at(W), H);
+      ctx.lineTo(at(W * 0.6), H);
+    } else {
+      ctx.moveTo(0, H * 0.66);
+      ctx.lineTo(W, H * 0.5);
+      ctx.lineTo(W, H);
+      ctx.lineTo(0, H);
+    }
+    ctx.closePath();
+    ctx.fillStyle = b;
+    ctx.fill();
+  }
+}
+
 // ------------------------------------------------------------ decorations
 // Each style may draw on the feature graphic behind the phone (`feature`),
 // in front of it (`featureFront`), and on the screenshots (`screenshot`).
@@ -202,10 +275,13 @@ function confettiPiece(ctx, p, size, colors) {
 
 const FEATURE_TEXT_RIGHT = 640;
 
-function paintDecor(ctx, s, part, geometry) {
+function paintDecor(ctx, s, part, geometry, flip = {}) {
   const draw = (DECORATIONS[s.decor] ?? DECORATIONS.none)[part];
   if (!draw) return;
   ctx.save();
+  // Layouts that move the copy to the other side mirror the decoration too.
+  if (flip.x) ctx.setTransform(-1, 0, 0, 1, geometry.W, 0);
+  if (flip.y) ctx.setTransform(1, 0, 0, -1, 0, geometry.H);
   ctx.globalAlpha = s.decorOpacity ?? 1;
   draw(ctx, { ...s, decorColor: s.decorMatchAccent === false ? s.decorColor : s.accent }, geometry);
   ctx.restore();
@@ -361,6 +437,43 @@ export const DECORATIONS = {
     },
   },
 
+  grid: {
+    feature(ctx, s, { W, H }) {
+      gridLines(ctx, W, H, 40, rgba(s.decorColor, 0.22), (x) => (x - FEATURE_TEXT_RIGHT + 80) / (W - FEATURE_TEXT_RIGHT));
+    },
+    screenshot(ctx, s, { W, H }) {
+      gridLines(ctx, W, H, 72, rgba(s.decorColor, 0.2), () => 1);
+    },
+  },
+
+  blobs: {
+    feature(ctx, s, { W, H }) {
+      const light = mix(s.decorColor, '#ffffff', 0.35);
+      circle(ctx, W - 40, 60, 170, rgba(s.decorColor, 0.35));
+      circle(ctx, W - 160, H + 40, 200, rgba(light, 0.25));
+      circle(ctx, 600, H + 10, 90, rgba(s.decorColor, 0.3));
+    },
+    screenshot(ctx, s, { W, H }) {
+      const light = mix(s.decorColor, '#ffffff', 0.35);
+      circle(ctx, W * 1.02, H * 0.4, W * 0.38, rgba(s.decorColor, 0.3));
+      circle(ctx, -W * 0.05, H * 0.78, W * 0.42, rgba(light, 0.22));
+      circle(ctx, W * 0.96, 0, W * 0.16, rgba(s.decorColor, 0.4));
+    },
+  },
+
+  sparkles: {
+    feature(ctx, s, { W, H }) {
+      const light = mix(s.decorColor, '#ffffff', 0.3);
+      const ok = (x, y) => x > FEATURE_TEXT_RIGHT || y < 90 || y > 420;
+      for (const p of scatter(19, 22, W, H, ok)) sparkle(ctx, p.x, p.y, 6 + p.k * 12, p.t < 0.5 ? s.decorColor : light);
+    },
+    screenshot(ctx, s, { W, H, side, band }) {
+      const light = mix(s.decorColor, '#ffffff', 0.3);
+      const ok = (x, y) => y < 70 || (y > band && (x < side - 14 || x > W - side + 14));
+      for (const p of scatter(23, 26, W, H, ok)) sparkle(ctx, p.x, p.y, 8 + p.k * 16, p.t < 0.5 ? s.decorColor : light);
+    },
+  },
+
   none: {},
 };
 
@@ -384,61 +497,146 @@ export function drawIcon(ctx, s, a) {
 }
 
 // -------------------------------------------------------- feature graphic
+// Keys match the <option> values of `featureLayout` in index.html.
+
+export const FEATURE_LAYOUTS = {
+  phoneRight: 'Copy left, phone right',
+  phoneLeft: 'Phone left, copy right',
+  twoPhones: 'Copy left, two phones',
+  threePhones: 'Copy left, fan of three phones',
+  tilted: 'Copy left, tilted phone',
+  centered: 'Centered logo and copy, no phone',
+};
+
+const FEATURE_PHONE = { w: 236, h: 512, bezel: 9, radius: 34 };
+
+/** A phone at (x, y) on the feature graphic, with `shot` on its screen, turned `deg` about its centre. */
+function featurePhone(ctx, s, shot, x, y, deg = 0) {
+  const { w, h, bezel, radius } = FEATURE_PHONE;
+  ctx.save();
+  ctx.translate(x + w / 2, y + h / 2);
+  ctx.rotate((deg * Math.PI) / 180);
+  ctx.translate(-w / 2, -h / 2);
+  withShadow(ctx, 'rgba(0,0,0,0.35)', 48, 24, () => {
+    ctx.beginPath();
+    ctx.roundRect(0, 0, w, h, radius);
+    ctx.fillStyle = s.frame;
+    ctx.fill();
+  });
+  const sw = w - bezel * 2;
+  ctx.beginPath();
+  ctx.roundRect(bezel, bezel, sw, h - bezel * 2, radius - bezel + 1);
+  ctx.clip();
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(bezel, bezel, sw, h - bezel * 2);
+  ctx.drawImage(shot.img, bezel, bezel, sw, (sw * shot.h) / shot.w);
+  ctx.restore();
+}
+
+/** Wraps the tagline's paragraphs to `width` with the current font. */
+function wrapTagline(ctx, tagline, width) {
+  const lines = [];
+  for (const para of (tagline || '').split('\n')) {
+    if (!para.trim()) continue;
+    let line = '';
+    for (const w of para.trim().split(/\s+/)) {
+      const next = line ? `${line} ${w}` : w;
+      if (ctx.measureText(next).width <= width || !line) line = next;
+      else {
+        lines.push(line);
+        line = w;
+      }
+    }
+    lines.push(line);
+  }
+  return lines;
+}
 
 export function drawFeature(ctx, s, a) {
   const [W, H] = SIZES.feature;
   const problems = [];
-  const shot = a.screens[s.featureScreen] ?? a.screens[0];
+  const layout = s.featureLayout in FEATURE_LAYOUTS ? s.featureLayout : 'phoneRight';
+  const mirrored = layout === 'phoneLeft';
+  const centered = layout === 'centered';
+  const n = a.screens.length;
+  const index = a.screens[s.featureScreen] ? s.featureScreen : 0;
+  const shot = centered ? null : a.screens[index];
+  const next = (k) => (n > k ? a.screens[(index + k) % n] : null);
   const phoneTop = s.decor === 'sunrise' ? 58 : 70;
 
   ctx.clearRect(0, 0, W, H);
-  ctx.fillStyle = s.background;
-  ctx.fillRect(0, 0, W, H);
-  paintDecor(ctx, s, 'feature', { W, H });
+  paintBackground(ctx, s, W, H, mirrored);
+  // Decorations are laid out for copy on the left; mirror them with the copy.
+  // With centred copy only the bottom-edge decorations stay clear of it.
+  const decor = (part) => paintDecor(ctx, s, part, { W, H }, { x: mirrored });
+  if (!centered) decor('feature');
 
   if (shot) {
-    const x = 700;
-    const y = phoneTop;
-    withShadow(ctx, 'rgba(0,0,0,0.35)', 48, 24, () => {
-      ctx.beginPath();
-      ctx.roundRect(x, y, 236, 512, 34);
-      ctx.fillStyle = s.frame;
-      ctx.fill();
-    });
-    ctx.save();
-    ctx.beginPath();
-    ctx.roundRect(x + 9, y + 9, 218, 494, 26);
-    ctx.clip();
-    ctx.drawImage(shot.img, x + 9, y + 9, 218, (218 * shot.h) / shot.w);
-    ctx.restore();
+    if (layout === 'twoPhones' && next(1)) {
+      featurePhone(ctx, s, next(1), 850, phoneTop + 36);
+      featurePhone(ctx, s, shot, 668, phoneTop);
+    } else if (layout === 'threePhones' && next(2)) {
+      featurePhone(ctx, s, next(1), 668, phoneTop + 40, -10);
+      featurePhone(ctx, s, next(2), 900, phoneTop + 40, 10);
+      featurePhone(ctx, s, shot, 784, phoneTop + 10);
+    } else if (layout === 'tilted') {
+      featurePhone(ctx, s, shot, 730, phoneTop + 20, 12);
+    } else {
+      featurePhone(ctx, s, shot, mirrored ? W - 700 - FEATURE_PHONE.w : 700, phoneTop);
+      if (layout === 'twoPhones') problems.push('add a second screenshot for the two-phone layout');
+      if (layout === 'threePhones') problems.push('add three screenshots for the fan layout');
+    }
   }
 
-  paintDecor(ctx, s, 'featureFront', { W, H });
+  decor('featureFront');
 
-  // Copy block, centred vertically on the left.
-  const left = 72;
+  const tile = a.logo ? (centered ? 92 : 76) : 0;
+  const drawTile = (x, y) => {
+    ctx.beginPath();
+    ctx.roundRect(x, y, tile, tile, tile * 0.24);
+    ctx.fillStyle = s.logoTile;
+    ctx.fill();
+    drawContain(ctx, a.logo, x + tile * 0.08, y + tile * 0.08, tile * 0.84, tile * 0.84);
+  };
+
+  if (centered) {
+    const width = 860;
+    const name = fitText(s.name || ' ', { max: 64, min: 36, maxWidth: width, maxLines: 1 }, measureWith(ctx, s, 800, -0.02));
+    if (!name.fits) problems.push('app name is too long for the feature graphic');
+    setType(ctx, s, 500, 30);
+    const tag = wrapTagline(ctx, s.tagline, width);
+    if (tag.length > 2) problems.push('tagline runs over 2 lines on the centered feature graphic');
+    const shownTag = tag.slice(0, 2);
+    const nameH = name.size * 1.1;
+    const blockH = (tile ? tile + 22 : 0) + nameH + (shownTag.length ? 18 + shownTag.length * 39 : 0);
+    let y = Math.round((H - blockH) / 2) - (s.decor === 'sunrise' || s.decor === 'waves' ? 24 : 0);
+    if (tile) {
+      drawTile((W - tile) / 2, y);
+      y += tile + 22;
+    }
+    ctx.textAlign = 'center';
+    setType(ctx, s, 800, name.size, -0.02);
+    ctx.fillStyle = s.text;
+    ctx.textBaseline = 'middle';
+    ctx.fillText(name.lines[0] ?? '', W / 2, y + nameH / 2);
+    setType(ctx, s, 500, 30);
+    ctx.fillStyle = s.muted;
+    ctx.textBaseline = 'top';
+    shownTag.forEach((l, i) => ctx.fillText(l, W / 2, y + nameH + 18 + i * 39));
+    ctx.textAlign = 'left';
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+    return problems;
+  }
+
+  // Copy block, centred vertically on the side away from the phone.
   const width = shot ? 540 : 880;
-  const tile = a.logo ? 76 : 0;
+  const left = shot && mirrored ? W - 72 - width : 72;
   const nameWidth = width - (tile ? tile + 18 : 0);
   const name = fitText(s.name || ' ', { max: 58, min: 34, maxWidth: nameWidth, maxLines: 1 }, measureWith(ctx, s, 800, -0.02));
   if (!name.fits) problems.push('app name is too long for the feature graphic');
 
   setType(ctx, s, 500, 30);
-  const tagLines = [];
-  for (const para of (s.tagline || '').split('\n')) {
-    if (!para.trim()) continue;
-    const words = para.trim().split(/\s+/);
-    let line = '';
-    for (const w of words) {
-      const next = line ? `${line} ${w}` : w;
-      if (ctx.measureText(next).width <= width || !line) line = next;
-      else {
-        tagLines.push(line);
-        line = w;
-      }
-    }
-    tagLines.push(line);
-  }
+  const tagLines = wrapTagline(ctx, s.tagline, width);
   if (tagLines.length > 3) problems.push('tagline runs over 3 lines on the feature graphic');
   const shownTag = tagLines.slice(0, 3);
 
@@ -446,13 +644,7 @@ export function drawFeature(ctx, s, a) {
   const blockH = rowH + (shownTag.length ? 26 + shownTag.length * 39 : 0);
   const top = Math.round((H - blockH) / 2);
 
-  if (a.logo) {
-    ctx.beginPath();
-    ctx.roundRect(left, top + (rowH - tile) / 2, tile, tile, 18);
-    ctx.fillStyle = s.logoTile;
-    ctx.fill();
-    drawContain(ctx, a.logo, left + 6, top + (rowH - tile) / 2 + 6, tile - 12, tile - 12);
-  }
+  if (tile) drawTile(left, top + (rowH - tile) / 2);
   setType(ctx, s, 800, name.size, -0.02);
   ctx.fillStyle = s.text;
   ctx.textBaseline = 'middle';
@@ -469,54 +661,149 @@ export function drawFeature(ctx, s, a) {
 }
 
 // --------------------------------------------------- captioned screenshot
+// Keys match the <option> values of `layout` in index.html.
+
+export const SCREEN_LAYOUTS = {
+  bleed: 'Caption above, screen runs off the bottom',
+  bleedTop: 'Caption below, screen runs off the top',
+  deviceBleed: 'Caption above, phone runs off the bottom',
+  device: 'Caption above, whole phone',
+  tilt: 'Caption above, phone tilted left',
+  tiltRight: 'Caption above, phone tilted right',
+  deviceBelow: 'Caption below, whole phone',
+  fullWidth: 'Caption above, edge-to-edge screen',
+};
+
+/** Up to two balanced lines of caption, centred on `cy`. Returns problems. */
+function drawCaption(ctx, s, text, { x, width, cy, align }) {
+  const max = Math.round(SIZES.screenshot[0] * 0.07);
+  const cap = fitText(
+    text || ' ',
+    { max, min: Math.round(max * 0.6), maxWidth: width, maxLines: 2 },
+    measureWith(ctx, s, 800, -0.02),
+  );
+  setType(ctx, s, 800, cap.size, -0.02);
+  ctx.fillStyle = s.text;
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = align === 'center' ? 'center' : 'left';
+  const tx = align === 'center' ? x + width / 2 : x;
+  const lh = cap.size * 1.1;
+  const firstY = cy - ((cap.lines.length - 1) * lh) / 2;
+  cap.lines.forEach((l, i) => ctx.fillText(l, tx, firstY + i * lh));
+  ctx.textAlign = 'left';
+  if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+  return cap.fits ? [] : ['caption is too long to fit on two lines'];
+}
+
+/**
+ * A phone body around a sw×sh screen at (x, y), with `shot` drawn on the
+ * screen from the top (cropped at the bottom when the screen is shorter).
+ * `fillH` scales the shot up, cropping its sides, until it covers that height.
+ */
+function devicePhone(ctx, s, shot, x, y, sw, sh, bezel, radius, fillH = 0) {
+  withShadow(ctx, 'rgba(0,0,0,0.35)', 70, 24, () => {
+    ctx.beginPath();
+    ctx.roundRect(x - bezel, y - bezel, sw + bezel * 2, sh + bezel * 2, radius + bezel);
+    ctx.fillStyle = s.frame;
+    ctx.fill();
+  });
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(x, y, sw, sh, radius);
+  ctx.clip();
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(x, y, sw, sh);
+  const dw = Math.max(sw, (fillH * shot.w) / shot.h);
+  ctx.drawImage(shot.img, x + (sw - dw) / 2, y, dw, (dw * shot.h) / shot.w);
+  ctx.restore();
+  // Punch-hole camera.
+  circle(ctx, x + sw / 2, y + sw * 0.04, sw * 0.014, s.frame);
+}
 
 export function drawScreenshot(ctx, s, shot) {
   const [W, H] = SIZES.screenshot;
   const problems = [];
+  const layout = s.layout in SCREEN_LAYOUTS ? s.layout : 'bleed';
   const side = Math.round(W * 0.0926);
   const band = Math.round(H * 0.185);
   const radius = W * 0.044;
+  const imgH = (w) => (w * shot.h) / shot.w;
+  // Screens taller than about 9:20 are cropped to that in a whole phone.
+  const aspect = Math.min(shot.h / shot.w, 2.2);
+
+  const captionBelow = layout === 'bleedTop' || layout === 'deviceBelow';
 
   ctx.clearRect(0, 0, W, H);
-  ctx.fillStyle = s.background;
-  ctx.fillRect(0, 0, W, H);
-  paintDecor(ctx, s, 'screenshot', { W, H, side, band });
+  paintBackground(ctx, s, W, H);
+  // Decorations are laid out for a caption on top; flip them with it.
+  paintDecor(ctx, s, 'screenshot', { W, H, side, band }, { y: captionBelow });
 
-  // Caption: up to two balanced lines, vertically centred in the band.
-  const max = Math.round(W * 0.07);
-  const cap = fitText(
-    shot.caption || ' ',
-    { max, min: Math.round(max * 0.6), maxWidth: W - side * 2, maxLines: 2 },
-    measureWith(ctx, s, 800, -0.02),
-  );
-  if (!cap.fits) problems.push('caption is too long to fit on two lines');
-  setType(ctx, s, 800, cap.size, -0.02);
-  ctx.fillStyle = s.text;
-  ctx.textBaseline = 'middle';
-  const lh = cap.size * 1.1;
-  const firstY = band / 2 - ((cap.lines.length - 1) * lh) / 2;
-  cap.lines.forEach((l, i) => ctx.fillText(l, side, firstY + i * lh));
-  if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+  const caption = (cy) =>
+    problems.push(...drawCaption(ctx, s, shot.caption, { x: side, width: W - side * 2, cy, align: s.captionAlign }));
+  let sw;
 
-  // Screen: runs off the bottom edge; only the top corners are rounded.
-  const sw = W - side * 2;
-  const sh = (sw * shot.h) / shot.w;
-  const path = () => {
-    ctx.beginPath();
-    ctx.roundRect(side, band, sw, Math.max(sh, H - band), [radius, radius, 0, 0]);
-  };
-  withShadow(ctx, 'rgba(0,0,0,0.3)', 60, -10, () => {
+  if (layout === 'bleed' || layout === 'bleedTop') {
+    // Screen runs off one edge; only the corners facing the caption are rounded.
+    sw = W - side * 2;
+    const atTop = layout === 'bleedTop';
+    const frameH = H - band;
+    const path = () => {
+      ctx.beginPath();
+      if (atTop) ctx.roundRect(side, -1, sw, frameH + 1, [0, 0, radius, radius]);
+      else ctx.roundRect(side, band, sw, Math.max(imgH(sw), frameH), [radius, radius, 0, 0]);
+    };
+    withShadow(ctx, 'rgba(0,0,0,0.3)', 60, atTop ? 10 : -10, () => {
+      path();
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+    });
+    ctx.save();
     path();
-    ctx.fillStyle = '#ffffff';
-    ctx.fill();
-  });
-  ctx.save();
-  path();
-  ctx.clip();
-  ctx.drawImage(shot.img, side, band, sw, sh);
-  ctx.restore();
+    ctx.clip();
+    ctx.drawImage(shot.img, side, atTop ? 0 : band, sw, imgH(sw));
+    ctx.restore();
+    caption(atTop ? H - band / 2 : band / 2);
+    if (imgH(sw) < frameH - 2) problems.push('screenshot is shorter than the frame; the end will show white');
+  } else if (layout === 'deviceBleed') {
+    const bezel = Math.round(W * 0.022);
+    sw = W - side * 2 - bezel * 2;
+    const y = band + bezel;
+    // Shots down to 9:16 are scaled to reach the bottom edge, losing a sliver at the sides.
+    const fillH = H - y;
+    devicePhone(ctx, s, shot, side + bezel, y, sw, fillH + W * 0.2, bezel, W * 0.06, fillH);
+    caption(band / 2);
+    if ((fillH * shot.w) / shot.h > sw * 1.1) problems.push('screenshot is wide for this layout; its sides will be cropped');
+  } else if (layout === 'device' || layout === 'deviceBelow') {
+    const bezel = Math.round(W * 0.022);
+    const top = captionBelow ? 64 + bezel : band + bezel;
+    const room = H - band - 64 - bezel * 2;
+    sw = Math.min(W - side * 2 - bezel * 2, room / aspect);
+    const sh = sw * aspect;
+    devicePhone(ctx, s, shot, (W - sw) / 2, top + (room - sh) / 2, sw, sh, bezel, sw * 0.075);
+    caption(captionBelow ? H - band / 2 : band / 2);
+  } else if (layout === 'fullWidth') {
+    // The screen spans the whole width, square-cornered, and runs off the bottom.
+    sw = W;
+    withShadow(ctx, 'rgba(0,0,0,0.3)', 50, -8, () => {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, band, W, H - band);
+    });
+    ctx.drawImage(shot.img, 0, band, sw, imgH(sw));
+    caption(band / 2);
+  } else {
+    // Tilted phone, rotated about its centre and allowed to run off the bottom.
+    const right = layout === 'tiltRight';
+    const bezel = Math.round(W * 0.02);
+    sw = W * 0.66;
+    const sh = sw * aspect;
+    ctx.save();
+    ctx.translate(W * (right ? 0.47 : 0.53), band + 90 + sh / 2);
+    ctx.rotate(((right ? 8 : -8) * Math.PI) / 180);
+    devicePhone(ctx, s, shot, -sw / 2, -sh / 2, sw, sh, bezel, sw * 0.075);
+    ctx.restore();
+    caption(band / 2);
+  }
 
   if (shot.w < sw * 0.9) problems.push(`screenshot is only ${shot.w}px wide and will look soft; capture at 1080px or wider`);
-  if (band + sh < H - 2) problems.push('screenshot is shorter than the frame; the bottom will show white');
   return problems;
 }

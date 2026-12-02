@@ -3,13 +3,58 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Play Store Assets</title>
-  <meta name="description" content="Make a Google Play app icon, feature graphic and captioned screenshots from your logo and screenshots, in your browser.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; font-src 'self' blob: data:; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>Play Store Screenshot &amp; Feature Graphic Maker (Free, In-Browser)</title>
+  <meta name="description" content="Free Google Play Store screenshot generator. Make your 512×512 app icon, 1024×500 feature graphic and captioned phone screenshots in your browser, with multiple designs. No upload, no sign-up.">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <meta name="theme-color" content="#0b5f73">
+  <link rel="canonical" href="https://istiaq66.github.io/play-store-assets/">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Play Store Assets">
+  <meta property="og:title" content="Play Store Screenshot &amp; Feature Graphic Maker">
+  <meta property="og:description" content="Make your Google Play icon, feature graphic and captioned screenshots in the browser. Your images never leave your device.">
+  <meta property="og:url" content="https://istiaq66.github.io/play-store-assets/">
+  <meta property="og:image" content="https://istiaq66.github.io/play-store-assets/og-image.png">
+  <meta property="og:image:width" content="1024">
+  <meta property="og:image:height" content="500">
+  <meta property="og:image:alt" content="A Google Play feature graphic made with Play Store Assets">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Play Store Screenshot &amp; Feature Graphic Maker">
+  <meta name="twitter:description" content="Make your Google Play icon, feature graphic and captioned screenshots in the browser.">
+  <meta name="twitter:image" content="https://istiaq66.github.io/play-store-assets/og-image.png">
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "Play Store Assets",
+    "url": "https://istiaq66.github.io/play-store-assets/",
+    "description": "Make a Google Play app icon, feature graphic and captioned phone screenshots in the browser.",
+    "applicationCategory": "DesignApplication",
+    "operatingSystem": "Any (web browser)",
+    "browserRequirements": "Requires JavaScript and the Canvas API",
+    "isAccessibleForFree": true,
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+    "featureList": [
+      "512×512 app icon",
+      "1024×500 feature graphic without alpha",
+      "1080×1920 captioned phone screenshots",
+      "Multiple screenshot and feature graphic layouts",
+      "Checks against Google Play asset rules",
+      "Runs fully in the browser; no uploads"
+    ]
+  }
+  </script>
+
   <link rel="stylesheet" href="css/app.css">
   <script type="module" src="js/app.js"></script>
 </head>
 <body>
+  <noscript><p class="noscript">This tool draws your graphics with JavaScript. Please enable JavaScript to use it.</p></noscript>
   <header class="top">
     <div>
       <h1>Play Store Assets</h1>
@@ -31,9 +76,31 @@
       </fieldset>
 
       <fieldset>
+        <legend>Design</legend>
+        <label>Preset <span class="hint">Sets colors, decoration and layouts in one go. Your name, logo and icon stay.</span>
+          <select id="preset" aria-label="Apply a design preset">
+            <option value="">Choose a preset…</option>
+          </select>
+        </label>
+        <label>Screenshot layout
+          <select name="layout"></select>
+        </label>
+        <label>Caption alignment
+          <select name="captionAlign">
+            <option value="left">Left</option>
+            <option value="center">Centered</option>
+          </select>
+        </label>
+        <label>Feature graphic layout
+          <select name="featureLayout"></select>
+        </label>
+      </fieldset>
+
+      <fieldset>
         <legend>Brand</legend>
         <div class="colors">
           <label><input type="color" name="background"> Background</label>
+          <label><input type="color" name="background2"> Background 2</label>
           <label><input type="color" name="text"> Text</label>
           <label><input type="color" name="muted"> Tagline</label>
           <label><input type="color" name="accent"> Accent</label>
@@ -41,6 +108,9 @@
           <label><input type="color" name="logoTile"> Logo tile</label>
           <label><input type="color" name="frame"> Phone frame</label>
         </div>
+        <label>Background style <span class="hint">Gradients and the split use Background 2.</span>
+          <select name="bgStyle"></select>
+        </label>
         <label>Decoration
           <select name="decor">
             <option value="sunrise">Sun, rays and hills</option>
@@ -52,6 +122,9 @@
             <option value="stripes">Diagonal stripes</option>
             <option value="confetti">Confetti</option>
             <option value="night">Moon and stars</option>
+            <option value="sparkles">Sparkles</option>
+            <option value="blobs">Soft blobs</option>
+            <option value="grid">Grid</option>
             <option value="none">None</option>
           </select>
         </label>
@@ -103,6 +176,30 @@
       </article>
     </section>
   </main>
+
+  <section class="about" aria-labelledby="about-title">
+    <h2 id="about-title">Google Play graphics, made in your browser</h2>
+    <div class="about-grid">
+      <div>
+        <h3>What it makes</h3>
+        <ul>
+          <li><strong>App icon</strong>: 512 × 512 PNG, previewed with Play's rounded mask.</li>
+          <li><strong>Feature graphic</strong>: 1024 × 500, a 24-bit PNG without alpha, as Play requires.</li>
+          <li><strong>Phone screenshots</strong>: 1080 × 1920 with a caption, in five layouts: screen running off the bottom or top, a phone frame, a whole phone, or a tilted phone.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>Is it private?</h3>
+        <p>Yes. Everything is drawn with the Canvas API on your device. Your logo and screenshots are never uploaded, and the page makes no requests to other sites.</p>
+        <h3>Will Play accept the files?</h3>
+        <p>Each export is checked against Play's size, aspect-ratio, file-size and alpha rules before you download it. Play's rules change from time to time, so check the Play Console help before you publish.</p>
+      </div>
+      <div>
+        <h3>How do I get good screenshots?</h3>
+        <p>Capture portrait screens at 1080px wide from your phone or emulator. Keep captions to a few words: they fit on two lines and shrink to fit. Try the presets to compare designs quickly.</p>
+      </div>
+    </div>
+  </section>
 
   <footer class="foot">
     <p>Default font: Plus Jakarta Sans (SIL Open Font License, <a href="fonts/OFL.txt">license</a>). Check Google Play's current asset requirements before you publish.</p>

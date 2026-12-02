@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /test/
+
+Sitemap: https://istiaq66.github.io/play-store-assets/sitemap.xml
