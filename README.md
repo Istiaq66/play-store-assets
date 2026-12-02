@@ -18,10 +18,11 @@ Everything runs in the browser with the Canvas API. Images are never uploaded an
 
 ### Designs
 
-- **Presets**: Forest sunrise, Midnight, Sunset glow, Ocean, Paper (light), Candy, Violet rings and Monochrome. Each sets colors, decoration and layouts at once; your name, logo and icon colors stay.
-- **Screenshot layouts**: caption above with the screen running off the bottom; caption below with the screen running off the top; a phone frame running off the bottom; a whole phone; a tilted phone. Captions can be left-aligned or centered.
-- **Feature graphic layouts**: copy left and phone right; phone left and copy right; copy left with two overlapping phones (uses the next screenshot).
-- **Decorations**: sun and hills, circle, rings, waves, halftone dots, glow, stripes, confetti, moon and stars.
+- **Presets (13)**: Forest sunrise, Midnight, Sunset glow, Ocean, Paper (light), Candy, Violet rings, Aurora gradient, Mint (light), Coffee, Neon grid, Two-tone and Monochrome. Each sets colors, background, decoration and layouts at once; your name, logo and icon colors stay.
+- **Backgrounds (5)**: solid, top-to-bottom gradient, diagonal gradient, spotlight, and a two-tone split. Gradients and the split use a second background color.
+- **Screenshot layouts (8)**: caption above with the screen running off the bottom; caption below with the screen running off the top; a phone frame running off the bottom; a whole phone with the caption above or below; a phone tilted left or right; an edge-to-edge screen. Captions can be left-aligned or centered.
+- **Feature graphic layouts (6)**: copy left and phone right; phone left and copy right; two overlapping phones; a fan of three phones; a tilted phone; centered logo and copy with no phone. The multi-phone layouts use the screenshots after the one picked for the feature graphic.
+- **Decorations (12)**: sun and hills, circle, rings, waves, halftone dots, glow, stripes, confetti, moon and stars, sparkles, soft blobs, grid.
 
 **Load example** fills everything in with the Subh Warrior app, so you can see what it produces.
 
@@ -82,7 +83,7 @@ npm test    # node --test: PNG encoder, ZIP writer, Play rules, text fitting
 | `js/text.js` | Balanced line breaking and fit-to-size for captions |
 | `js/png.js` | Writes 24-bit RGB PNGs (canvas only produces RGBA) |
 | `js/zip.js` | Writes the "Download all" ZIP |
-| `js/presets.js` | Ready-made designs (colors, decoration, layouts) |
+| `js/presets.js` | Ready-made designs (colors, background, decoration, layouts) |
 | `js/rules.js` | Google Play's asset requirements |
 | `js/app.js` | The form, previews and downloads |
 

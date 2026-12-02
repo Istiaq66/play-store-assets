@@ -510,12 +510,16 @@ export const FEATURE_LAYOUTS = {
 
 const FEATURE_PHONE = { w: 236, h: 512, bezel: 9, radius: 34 };
 
-/** A phone at (x, y) on the feature graphic, with `shot` on its screen, turned `deg` about its centre. */
-function featurePhone(ctx, s, shot, x, y, deg = 0) {
+/**
+ * A phone at (x, y) on the feature graphic, with `shot` on its screen,
+ * turned `deg` and scaled by `k` about its centre.
+ */
+function featurePhone(ctx, s, shot, x, y, deg = 0, k = 1) {
   const { w, h, bezel, radius } = FEATURE_PHONE;
   ctx.save();
   ctx.translate(x + w / 2, y + h / 2);
   ctx.rotate((deg * Math.PI) / 180);
+  ctx.scale(k, k);
   ctx.translate(-w / 2, -h / 2);
   withShadow(ctx, 'rgba(0,0,0,0.35)', 48, 24, () => {
     ctx.beginPath();
@@ -576,9 +580,11 @@ export function drawFeature(ctx, s, a) {
       featurePhone(ctx, s, next(1), 850, phoneTop + 36);
       featurePhone(ctx, s, shot, 668, phoneTop);
     } else if (layout === 'threePhones' && next(2)) {
-      featurePhone(ctx, s, next(1), 668, phoneTop + 40, -10);
-      featurePhone(ctx, s, next(2), 900, phoneTop + 40, 10);
-      featurePhone(ctx, s, shot, 784, phoneTop + 10);
+      // x is the unscaled phone's left edge; centres sit at 705, 820 and 935.
+      const at = (cx) => cx - FEATURE_PHONE.w / 2;
+      featurePhone(ctx, s, next(1), at(705), phoneTop + 30, -12, 0.88);
+      featurePhone(ctx, s, next(2), at(935), phoneTop + 30, 12, 0.88);
+      featurePhone(ctx, s, shot, at(820), phoneTop, 0, 0.88);
     } else if (layout === 'tilted') {
       featurePhone(ctx, s, shot, 730, phoneTop + 20, 12);
     } else {
@@ -629,7 +635,8 @@ export function drawFeature(ctx, s, a) {
   }
 
   // Copy block, centred vertically on the side away from the phone.
-  const width = shot ? 540 : 880;
+  // The fan of phones reaches further left, so its copy is narrower.
+  const width = !shot ? 880 : layout === 'threePhones' ? 490 : 540;
   const left = shot && mirrored ? W - 72 - width : 72;
   const nameWidth = width - (tile ? tile + 18 : 0);
   const name = fitText(s.name || ' ', { max: 58, min: 34, maxWidth: nameWidth, maxLines: 1 }, measureWith(ctx, s, 800, -0.02));
@@ -790,6 +797,7 @@ export function drawScreenshot(ctx, s, shot) {
     });
     ctx.drawImage(shot.img, 0, band, sw, imgH(sw));
     caption(band / 2);
+    if (band + imgH(sw) < H - 2) problems.push('screenshot is shorter than the frame; the bottom will show white');
   } else {
     // Tilted phone, rotated about its centre and allowed to run off the bottom.
     const right = layout === 'tiltRight';

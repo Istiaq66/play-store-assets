@@ -2,7 +2,7 @@
 // (ES modules don't load from file://, so open the page over http.)
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { extname, resolve, sep } from 'node:path';
+import { extname, relative, resolve, sep } from 'node:path';
 
 const root = resolve(import.meta.dirname);
 const port = Number(process.argv[2]) || 8080;
@@ -50,8 +50,10 @@ createServer(async (req, res) => {
     return;
   }
   const file = resolve(root, `.${urlPath.endsWith('/') ? `${urlPath}index.html` : urlPath}`);
-  // Refuse dotfiles (.git, .env…) as well as anything outside the root.
-  if (urlPath.includes('\0') || /\/\./.test(urlPath) || (file !== root && !file.startsWith(root + sep))) {
+  // Refuse anything outside the root, and dotfiles (.git, .env…). Check the
+  // resolved path: on Windows a "\" in the URL is a separator too.
+  const outside = file !== root && !file.startsWith(root + sep);
+  if (urlPath.includes('\0') || outside || relative(root, file).split(sep).some((p) => p.startsWith('.'))) {
     res.writeHead(403, security).end();
     return;
   }

@@ -1,5 +1,7 @@
+# Crawlers only read robots.txt at the root of a host. On GitHub Pages this
+# project lives under /play-store-assets/, so this file applies only when the
+# site is served from its own domain (for example on Firebase Hosting).
 User-agent: *
 Allow: /
-Disallow: /test/
 
 Sitemap: https://istiaq66.github.io/play-store-assets/sitemap.xml
